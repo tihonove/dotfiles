@@ -1,0 +1,8 @@
+# Шаблоны autoport: наборы портов, которые пробрасываются вместе.
+# Формат и директивы — https://github.com/tihonove/autoport#шаблоны
+
+# Фронт Tsunami ходит в API на 4443: один порт без другого бесполезен.
+preset tsunami
+    domain local.tsunami.nebius.dev
+    ports  443 4443
+    ttl    4h
