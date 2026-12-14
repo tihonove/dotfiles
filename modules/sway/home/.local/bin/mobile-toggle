@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Переключатель мобильной сети для waybar (custom/mobile).
+#
+#   mobile-toggle status — строка JSON для waybar;
+#   mobile-toggle toggle — nmcli c up/down mobile (клик по значку).
+#
+# Значок:
+#   выключено       — перечёркнутая антенна, тусклая (класс off);
+#   подключается    — пустые полоски (класс connecting);
+#   включено        — полоски по уровню сигнала из ModemManager (класс on);
+#   модема нет      — пусто, модуль скрыт (см. pci rescan в x13s-wwan-modem.md).
+#
+# Включено ≠ трафик идёт через модем: при живом Wi-Fi маршрут по умолчанию
+# остаётся у Wi-Fi (метрика ниже), модем просто стоит наготове. Через что
+# реально идёт трафик — видно по значку network / custom/net.
+#
+# Автоматики нет намеренно: подключение `mobile` без автоподключения, включается
+# и выключается только здесь или руками через nmcli.
+#
+# Перерисовка: interval 5 в конфиге + SIGRTMIN+11 сразу после клика и после
+# завершения nmcli (nmcli up ждёт до ~30 с, поэтому он в фоне — клик не вешает бар).
+# Разбор: ~/.system-setup/x13s-wwan-modem.md
+
+set -u
+
+readonly CONN=mobile
+readonly SIG=11
+readonly ICON_CELL=($'\U000F08BF' $'\U000F08BC' $'\U000F08BD' $'\U000F08BE')  # nf-md-signal_cellular_outline, _1, _2, _3
+readonly ICON_OFF=$'\U000F0783'        # nf-md-signal_off
+
+out() { printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' "$1" "$2" "$3"; }
+refresh() { pkill -RTMIN+$SIG -x waybar; }
+
+state() { nmcli -g GENERAL.STATE c show "$CONN" 2>/dev/null; }
+
+status() {
+    info=$(mmcli -m any -K 2>/dev/null) || { out "" "" "none"; return; }
+    get() { sed -n "s/^$1 *: //p" <<<"$info" | head -1; }
+
+    case "$(state)" in
+        activated)
+            q=$(get 'modem.generic.signal-quality.value'); q=${q:-0}
+            op=$(get 'modem.3gpp.operator-name')
+            tech=$(sed -n 's/^modem.generic.access-technologies.value\[[0-9]*\] *: //p' <<<"$info" \
+                   | sed 's/^lte$/LTE/; s/^5gnr$/5G/; s/^umts$/3G/; s/^hsp.*$/3G/' | paste -sd+)
+            dev=$(nmcli -g GENERAL.DEVICES c show "$CONN" 2>/dev/null)
+            ipdev=$(nmcli -g GENERAL.IP-IFACE d show "$dev" 2>/dev/null)
+            addr=$(ip -o -4 addr show dev "${ipdev:-lo}" 2>/dev/null | awk '{print $4; exit}')
+            if   (( q < 10 )); then i=0
+            elif (( q < 35 )); then i=1
+            elif (( q < 65 )); then i=2
+            else                    i=3
+            fi
+            out "${ICON_CELL[i]}" "Мобильная сеть включена — клик, чтобы выключить\\n${op:-?}  ${tech:-?}  ${q}%\\n${ipdev:-?}: ${addr:-—}" "on"
+            ;;
+        activating)
+            out "${ICON_CELL[0]}" "Мобильная сеть подключается…" "connecting" ;;
+        *)
+            out "$ICON_OFF" "Мобильная сеть выключена — клик, чтобы включить" "off" ;;
+    esac
+}
+
+toggle() {
+    if [[ -n "$(state)" ]]; then
+        cmd=(nmcli c down "$CONN")
+    else
+        cmd=(nmcli c up "$CONN")
+    fi
+    (
+        if ! err=$("${cmd[@]}" 2>&1 >/dev/null); then
+            notify-send -a waybar "Мобильная сеть" "${cmd[*]}: ${err:-ошибка}"
+        fi
+        refresh
+    ) &>/dev/null &
+    disown
+    sleep 0.3
+    refresh
+}
+
+case "${1:-status}" in
+    status) status ;;
+    toggle) toggle ;;
+    *) echo "usage: $0 status|toggle" >&2; exit 2 ;;
+esac

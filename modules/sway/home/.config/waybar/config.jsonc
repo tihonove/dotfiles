@@ -39,7 +39,9 @@
         "custom/system",
         "custom/theme",
         "custom/language",
+        "custom/mobile",
         "network",
+        "custom/net",
         "battery",
         "clock",
         "custom/power"
@@ -254,15 +256,57 @@
     // be FontAwesome glyphs here, but they ended up empty in the file and the
     // module showed bare text — if you edit these lines, check bytes, not looks.
     "network": {
+        // Wi-Fi only. Unpinned, the module took the modem (wwan0) for ethernet
+        // and drew a cable on mobile internet. The modem is custom/mobile, cable
+        // is custom/net. This icon is always shown, like custom/mobile, so each
+        // of the two says its own state:
+        //   connected    — bars by signal;
+        //   disconnected — radio on, no network: empty outline, dimmed;
+        //   disabled     — radio off (rfkill / nmcli radio wifi off): crossed, dimmed.
+        // The empty outline (U+F092F) is reserved for "disconnected", so the
+        // weakest signal step uses one bar (U+F091F) twice.
+        "interface": "wl*",
+        "format-disconnected": "󰤯",
+        "format-disabled": "󰤭",
+        "tooltip-format-disconnected": "Wi-Fi включён, не подключён — клик, чтобы выбрать сеть",
+        "tooltip-format-disabled": "Wi-Fi выключен — клик, чтобы открыть wifitui",
         "format-wifi": "{icon}",
-        "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
-        "format-ethernet": "󰌘",
+        "format-icons": ["󰤟", "󰤟", "󰤢", "󰤥", "󰤨"],
         "format-linked": "󰤫",
-        "format-disconnected": "󰤮",
         "format-alt": "{icon} {essid} {signalStrength}%",
-        "tooltip-format-wifi": "{essid}  {signalStrength}%\n{ifname}: {ipaddr}/{cidr}\nvia {gwaddr}",
-        "tooltip-format-ethernet": "{ifname}: {ipaddr}/{cidr}\nvia {gwaddr}",
-        "tooltip-format-disconnected": "Сеть отключена"
+        // Left click opens wifitui (Wi-Fi TUI over NetworkManager, binary in
+        // ~/.local/bin from the GitHub release) in a floating kitty window —
+        // sway rule by app_id=wifitui. format-alt moved to right click.
+        "on-click": "kitty --single-instance --class wifitui wifitui",
+        "format-alt-click": "click-right",
+        "tooltip-format-wifi": "{essid}  {signalStrength}%\n{ifname}: {ipaddr}/{cidr}\nvia {gwaddr}"
+    },
+
+    // Cable only (USB NIC, dock), when traffic goes through it. Wi-Fi and the
+    // modem have their own always-visible icons (network, custom/mobile), so
+    // "offline" is read off those two and isn't drawn here. See
+    // ~/.local/bin/net-status.
+    "custom/net": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "$HOME/.local/bin/net-status",
+        "interval": 5
+    },
+
+    // Mobile data on/off switch: click — nmcli c up/down mobile (no
+    // autoconnect, on purpose). Off — dim crossed antenna (U+F0783); on — bars
+    // by signal quality (operator, LTE/5G, % in the tooltip). "On" doesn't mean
+    // traffic goes through it: with Wi-Fi up the default route stays on Wi-Fi.
+    // No modem — hidden. interval 5 for the bars + signal 11: the script
+    // redraws the icon itself after a click and when nmcli finishes.
+    // See ~/.local/bin/mobile-toggle.
+    "custom/mobile": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "$HOME/.local/bin/mobile-toggle status",
+        "on-click": "$HOME/.local/bin/mobile-toggle toggle",
+        "interval": 5,
+        "signal": 11
     },
 
     // The sound server here is pulseaudio (not pipewire), the module listens to it.

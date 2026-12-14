@@ -90,6 +90,8 @@ button:hover {
 #clock,
 #battery,
 #network,
+#custom-net,
+#custom-mobile,
 #pulseaudio,
 #custom-language,
 #tray,
@@ -108,7 +110,8 @@ button:hover {
    so the seams inside it are narrower than the gap to the neighbours: 10+10 at
    the edges become 4+4 (plus the global spacing: 4 from the config). Outside
    the block — the usual 10. */
-#network { padding-right: 4px; }
+#network,
+#custom-net { padding-right: 4px; }
 #battery { padding: 0 4px; }
 #clock   { padding-left: 4px; }
 
@@ -155,6 +158,7 @@ button:hover {
 #pulseaudio,
 #custom-language,
 #custom-theme,
+#custom-mobile,
 #custom-updates {
     margin: 3px 0;
     border-radius: 4px;
@@ -165,6 +169,7 @@ button:hover {
 #pulseaudio:hover,
 #custom-language:hover,
 #custom-theme:hover,
+#custom-mobile:hover,
 #custom-updates:hover {
     background-color: @surface0;
     color: @text;
@@ -189,6 +194,8 @@ button:hover {
 
 #pulseaudio,
 #network,
+#custom-net,
+#custom-mobile,
 #custom-system,
 #custom-language,
 #scratchpad,
@@ -202,6 +209,10 @@ button:hover {
    same grey scale, not by color. Muted goes to @overlay0 — the very
    "inactive" tone it's meant for. */
 #pulseaudio.muted         { color: @overlay0; }
+
+/* Mobile data switched off is the same kind of state: dimmer, not colored. */
+#custom-mobile.off,
+#custom-mobile.connecting { color: @overlay0; }
 
 /* ytm remote (group/ytm): ⏮ title ⏭. Same @subtext0 tone, pause goes to
    @overlay0 — like muted sound. The buttons are clickable, highlighted like
@@ -227,7 +238,11 @@ button:hover {
     color: @text;
 }
 
-#network.disconnected    { color: @red; }
+/* Wi-Fi not connected / radio off — same kind of state as mobile off: dimmer,
+   not colored. It used to be red, but with the icon always shown (it sits next
+   to the modem) "no Wi-Fi" is routine, not an alarm. */
+#network.disconnected,
+#network.disabled        { color: @overlay0; }
 
 /* Pending updates are a state, grey like everything else. A needed reboot (a new
    kernel is installed but the old one is running) is a real reason, so yellow. */

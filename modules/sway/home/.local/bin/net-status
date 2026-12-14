@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Значок сети для waybar (custom/net) — всё, что не Wi-Fi.
+#
+# Wi-Fi рисует штатный модуль network, но он прибит к "wl*": штатный модуль
+# считает модем (wwan0) проводной сетью и рисовал бы на мобильном интернете
+# кабель. Этот скрипт смотрит, через какой интерфейс реально уходит трафик
+# (маршрут до 1.1.1.1), и:
+#   wl*    — пусто, модуль скрыт, значок рисует network;
+#   wwan*  — пусто: модем со своими полосками рисует custom/mobile
+#            (~/.local/bin/mobile-toggle), он же его включает и выключает;
+#   другое — кабель (USB-сетевуха, док);
+#   нет маршрута — пусто. Раньше тут был значок «сеть отключена», но network
+#   и custom/mobile теперь видны всегда и сами показывают, что каждый из них
+#   не подключён; лишний перечёркнутый веер только путал.
+#
+# interval 5 в конфиге: ip route — дёшево.
+# Разбор: ~/.system-setup/x13s-wwan-modem.md
+
+set -u
+
+readonly ICON_ETHERNET=$'\U000F0318'   # nf-md-lan_connect
+
+out() { printf '{"text":"%s","tooltip":"%s","class":"%s"}\n' "$1" "$2" "$3"; }
+
+dev=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
+addr=$(ip -o -4 addr show dev "${dev:-lo}" 2>/dev/null | awk '{print $4; exit}')
+
+case "$dev" in
+    wl*) out "" "" "wifi" ;;
+    wwan*) out "" "" "mobile" ;;   # рисует custom/mobile (mobile-toggle)
+    "") out "" "" "disconnected" ;;
+    *)  out "$ICON_ETHERNET" "${dev}: ${addr}" "ethernet" ;;
+esac

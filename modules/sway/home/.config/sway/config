@@ -91,6 +91,9 @@ client.background       #1e1e2e
 # в тайлинг рабочего стола: заглянуть в наушники и закрыть.
 # Блочная форма for_window в sway не поддерживается — команды через запятую.
 for_window [app_id="bluetuith"] floating enable, resize set 900 600, move position center
+# wifitui (TUI для Wi-Fi поверх NetworkManager) — открывается кликом по значку
+# Wi-Fi в waybar (kitty --class wifitui). Тот же приём, что у bluetuith.
+for_window [app_id="wifitui"] floating enable, resize set 900 600, move position center
 # Панель настроек x13s. Тот же приём, что у bluetuith: запись
 # x13s-settings.desktop поднимает её в kitty с app_id=x13s-settings, отсюда
 # критерий. Плавающей, а не в тайлинге: панель открывают поверх работы, крутят
