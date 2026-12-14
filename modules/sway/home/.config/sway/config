@@ -507,3 +507,11 @@ bindsym XF86PowerOff exec power-menu
 # До 26.09.2026 строки не было вовсе: сохранённое панелью жило только до
 # перезагрузки sway, а экран трекпоинта предупреждал «нет строки include».
 include ~/.config/sway/x13s-settings.conf
+
+# Диктовка «рацией»: держишь правый Alt — пишет микрофон, отпускаешь — whisper.cpp
+# локально распознаёт и печатает в окно под фокусом (~/.local/bin/dictate).
+bindsym --no-repeat Alt_R exec dictate start
+bindsym --release   Alt_R exec dictate stop
+# То же на правом Ctrl, но после текста ещё жмёт Enter (отправить сразу).
+bindsym --no-repeat Control_R exec dictate start
+bindsym --release   Control_R exec dictate stop enter

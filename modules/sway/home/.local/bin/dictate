@@ -1,0 +1,93 @@
+#!/bin/bash
+# Диктовка «рацией»: dictate start — пишем микрофон, dictate stop — распознаём
+# локальным whisper.cpp и печатаем текст в окно под фокусом через wtype.
+# В sway:  bindsym --no-repeat <key> exec dictate start
+#          bindsym --release   <key> exec dictate stop
+#          (dictate stop enter — после текста ещё нажать Enter)
+set -u
+
+WHISPER_DIR=${DICTATE_WHISPER_DIR:-$HOME/workspace/dictate/whisper.cpp}
+MODEL=${DICTATE_MODEL:-$WHISPER_DIR/models/ggml-small.bin}
+LANG_=${DICTATE_LANG:-ru}
+THREADS=${DICTATE_THREADS:-4}
+PROMPT=${DICTATE_PROMPT:-"Привет. Давай поправим конфиг sway и запустим Claude Code в терминале."}
+
+RUN=${XDG_RUNTIME_DIR:-/tmp}/dictate
+WAV=$RUN/rec.wav
+PIDF=$RUN/rec.pid
+NIDF=$RUN/notify.id
+LOG=$RUN/last.log
+mkdir -p "$RUN"
+
+notify() { # notify <timeout_ms> <text>
+    local id; id=$(cat "$NIDF" 2>/dev/null || echo 0)
+    dunstify -a dictate -t "$1" -r "${id:-0}" -p "$2" >"$NIDF" 2>/dev/null
+}
+
+# По умолчанию GigaAM v4 через sherpa-onnx (~/workspace/dictate/dictate_sherpa.py):
+# один процесс на заход, пишет и грузит модель, пока держишь клавишу.
+# DICTATE_ENGINE=whisper — старый путь через whisper.cpp ниже.
+if [ "${DICTATE_ENGINE:-giga}" != whisper ]; then
+    SPID=$RUN/sherpa.pid
+    case "${1:-}" in
+    start)
+        [ -s "$SPID" ] && kill -0 "$(cat "$SPID")" 2>/dev/null && exit 0
+        D=$HOME/workspace/dictate
+        "$D/sherpa-venv/bin/python" -I "$D/dictate_sherpa.py" 2>>"$RUN/sherpa.err" &
+        echo $! >"$SPID" ;;
+    stop)
+        [ -s "$SPID" ] || exit 0
+        pid=$(cat "$SPID"); rm -f "$SPID"
+        if [ "${2:-}" = enter ]; then kill -USR2 "$pid"; else kill -USR1 "$pid"; fi ;;
+    *) echo "usage: dictate start | stop [enter]" >&2; exit 2 ;;
+    esac
+    exit 0
+fi
+
+case "${1:-}" in
+start)
+    [ -s "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null && exit 0
+    rm -f "$WAV"
+    parecord --channels=1 --rate=16000 --format=s16le --file-format=wav "$WAV" &
+    echo $! >"$PIDF"
+    notify 0 "🎙 Говори…"
+    ;;
+stop)
+    [ -s "$PIDF" ] || exit 0
+    pid=$(cat "$PIDF"); rm -f "$PIDF"
+    kill -TERM "$pid" 2>/dev/null
+    while kill -0 "$pid" 2>/dev/null; do sleep 0.02; done
+
+    # длительность по размеру: 16 кГц * 2 байта, минус 44 байта заголовка
+    bytes=$(stat -c %s "$WAV" 2>/dev/null || echo 0)
+    ms=$(( (bytes - 44) / 32 ))
+    if [ "$ms" -lt 400 ]; then notify 1000 "🎙 Слишком коротко"; exit 0; fi
+
+    # энкодер считает окно целиком: режем окно под длину записи (+запас)
+    # но не меньше 768 (~15 с): на совсем коротком окне whisper сильно врёт
+    ac=$(( ms * 1500 / 30000 + 128 )); [ "$ac" -lt 768 ] && ac=768; [ "$ac" -gt 1500 ] && ac=0
+
+    notify 0 "⏳ Распознаю ${ms} мс…"
+    t0=$(date +%s%N)
+    text=$("$WHISPER_DIR/${DICTATE_BUILD:-build-vk}/bin/whisper-cli" -m "$MODEL" -f "$WAV" \
+        -l "$LANG_" -t "$THREADS" -bs 1 -bo 1 -ac "$ac" -sns -nt -np \
+        --prompt "$PROMPT" 2>"$LOG")
+    t1=$(date +%s%N)
+    # склеить строки, убрать пробелы по краям
+    text=$(printf '%s' "$text" | tr '\n' ' ' | sed -E 's/^ +//; s/ +$//; s/ +/ /g')
+    # архив для сравнения моделей (DICTATE_KEEP=0 — не сохранять)
+    if [ "${DICTATE_KEEP:-1}" = 1 ]; then
+        k=$HOME/workspace/dictate/recordings/$(date +%Y%m%d-%H%M%S)
+        mkdir -p "${k%/*}"; cp "$WAV" "$k.wav"; printf '%s\n' "$text" >"$k.whisper-small.txt"
+    fi
+    echo "audio=${ms}ms ac=$ac took=$(( (t1 - t0) / 1000000 ))ms text=$text" >>"$RUN/history.log"
+
+    if [ -z "$text" ]; then notify 1500 "🎙 Ничего не распознал"; exit 0; fi
+    notify 1 " "
+    if [ -n "${DICTATE_DRY:-}" ]; then echo "$text"
+    elif [ "${2:-}" = enter ]; then wtype -- "$text" && wtype -k Return
+    else wtype -- "$text "; fi
+    ;;
+*)
+    echo "usage: dictate start | stop [enter]" >&2; exit 2 ;;
+esac
