@@ -15,7 +15,7 @@
 # Kooha и прочие GUI идут через xdg-desktop-portal-wlr, а тот на sway 1.11
 # захватывает через ext-image-copy-capture и не отдаёт ни одного кадра (21.10.2026).
 # wf-recorder ходит напрямую через wlr-screencopy, как grim в shot.
-# curlog, smoothcast и wf-recorder-nc — пакетами из https://github.com/tihonove/apt.
+# wl-castlog, smoothcast и wf-recorder-nc — пакетами из https://github.com/tihonove/apt.
 
 set -euo pipefail
 
@@ -106,9 +106,9 @@ name=screenrec-$(date +%Y-%m-%d_%H-%M-%S)
 raw=~/Videos/raw/$name.mp4
 out=~/Videos/$name.mp4
 
-# Курсор и клики — отдельным логом; -g/-o у curlog те же, что у wf-recorder.
+# Курсор и клики — отдельным логом; -g/-o у wl-castlog те же, что у wf-recorder.
 # Захват с вшитым курсором глушит сессию курсора в sway (после первого кадра
-# приходит leave, позиций больше нет), поэтому с curlog пишем без курсора —
+# приходит leave, позиций больше нет), поэтому с wl-castlog пишем без курсора —
 # пропатченным wf-recorder-nc (https://github.com/tihonove/wf-recorder, ветка no-cursor).
 # -D: без курсора его движение не считается изменением экрана, и с захватом
 # по изменениям на статичном экране кадры просто не приходят. Ещё на этом
@@ -116,8 +116,8 @@ out=~/Videos/$name.mp4
 # минус длительность видео), а без -D статичный хвост в видео не попадёт.
 cpid=
 recorder=(wf-recorder)
-if command -v curlog >/dev/null && command -v wf-recorder-nc >/dev/null; then
-    curlog "${args[@]}" -f "${raw%.mp4}.cursor.jsonl" 2>>"$log" &
+if command -v wl-castlog >/dev/null && command -v wf-recorder-nc >/dev/null; then
+    wl-castlog "${args[@]}" -f "${raw%.mp4}.cursor.jsonl" 2>>"$log" &
     cpid=$!
     recorder=(wf-recorder-nc --no-cursor -D)
 fi
