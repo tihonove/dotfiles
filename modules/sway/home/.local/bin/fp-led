@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# fp-led — сканер отпечатков подаёт знаки светодиодом Caps Lock, пока заблокирован экран.
+#
+# У X13s нет своего индикатора у датчика, а светодиоды клавиш (микрофон, звук,
+# Fn Lock, камера, кнопка питания) принадлежат EC, и управлять ими нечем (разбор —
+# ~/.system-setup/fingerprint-swaylock.md). Caps Lock — единственный доступный.
+#
+#   горит ровно        — сканер слушает, прикладывай палец
+#   три быстрых мигания — палец не узнан (или проверку отменили по таймауту)
+#   погас              — сканер больше не слушает
+#
+# Как работает: слушает сигналы fprintd на системной шине (без root их видно) —
+# свойство finger-needed и VerifyStatus. Пишет в /sys/class/leds/input*::capslock;
+# право на запись даёт группе video правило system/91-capslock-led.rules.
+#
+# Живёт ровно пока жив swaylock: запускает его `idle-guard lock` отдельным
+# транзиентным юнитом fp-led, сам выходит, когда swaylock исчез. Никакого
+# автозапуска. При выходе возвращает светодиоду прежний триггер и яркость.
+#
+# МИНА: запись 0 в brightness снимает с LED триггер kbd-capslock, поэтому
+# триггер сохраняется на входе и ставится обратно на выходе.
+#
+# Ручная проверка без блокировки: `fp-led --no-lock-check`, в соседнем
+# терминале `fprintd-verify`.
+
+set -u
+
+CHECK_LOCK=1
+[ "${1:-}" = --no-lock-check ] && CHECK_LOCK=0
+
+LEDS=()
+for d in /sys/class/leds/input*::capslock; do
+    [ -w "$d/brightness" ] && [ -w "$d/trigger" ] && LEDS+=("$d")
+done
+if [ ${#LEDS[@]} -eq 0 ]; then
+    echo "fp-led: нет доступных на запись capslock-LED (правило 91-capslock-led.rules?)" >&2
+    exit 1
+fi
+
+declare -A SAVED_TRIGGER SAVED_BRIGHTNESS
+for d in "${LEDS[@]}"; do
+    SAVED_TRIGGER[$d]="$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$d/trigger")"
+    SAVED_BRIGHTNESS[$d]="$(cat "$d/brightness")"
+done
+
+led() { # 0|1
+    local d
+    for d in "${LEDS[@]}"; do echo "$1" > "$d/brightness" 2>/dev/null; done
+}
+
+blink() { # $1 раз
+    local i
+    for ((i = 0; i < $1; i++)); do
+        led 1; sleep 0.12
+        led 0; sleep 0.12
+    done
+}
+
+MON_PID=""
+cleanup() {
+    [ -n "$MON_PID" ] && kill "$MON_PID" 2>/dev/null
+    local d
+    for d in "${LEDS[@]}"; do
+        echo "${SAVED_TRIGGER[$d]:-none}" > "$d/trigger" 2>/dev/null
+        # Триггер kbd-capslock при включении выставит состояние VT (под sway
+        # всегда 0) — вернуть то, что было видно до блокировки.
+        [ "${SAVED_BRIGHTNESS[$d]:-0}" != 0 ] && echo "${SAVED_BRIGHTNESS[$d]}" > "$d/brightness" 2>/dev/null
+    done
+    exit 0
+}
+trap cleanup EXIT TERM INT HUP
+
+led 0
+
+# --dest следит за владельцем имени: fprintd гасится через 30 с простоя и
+# поднимается заново на следующий Enter — подписка это переживает (проверено).
+coproc MON { exec gdbus monitor --system --dest net.reactivated.Fprint 2>&1; }
+MON_PID=$MON_PID
+
+needed=0
+while :; do
+    if IFS= read -r -t 1 line <&"${MON[0]}"; then
+        case "$line" in
+            *"'finger-needed': <true>"*)  needed=1; led 1 ;;
+            *"'finger-needed': <false>"*) needed=0; led 0 ;;
+            *"VerifyStatus ('verify-match'"*) needed=0; led 0 ;;
+            *"VerifyStatus ('verify-"*)   blink 3; led "$needed" ;;
+        esac
+    else
+        rc=$?
+        # >128 — просто таймаут read; иначе gdbus умер.
+        [ "$rc" -gt 128 ] || exit 1
+    fi
+    if [ "$CHECK_LOCK" = 1 ] && ! pgrep -x swaylock >/dev/null; then
+        exit 0
+    fi
+done

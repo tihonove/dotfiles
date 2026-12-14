@@ -1,0 +1,14 @@
+# Дать группе video писать светодиод Caps Lock — им fp-led показывает работу
+# сканера отпечатков на замке (~/.system-setup/fingerprint-swaylock.md).
+#
+# Маска input*::capslock: номер input меняется между загрузками, а внешняя
+# клавиатура со своим Caps Lock тоже подхватится. trigger нужен потому, что
+# запись 0 в brightness снимает триггер kbd-capslock и его надо вернуть.
+#
+# Ставится копией, как 90-backlight.rules:
+#   sudo install -m 644 system/91-capslock-led.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger -s leds -c add
+# Откат: удалить файл из /etc/udev/rules.d, права вернутся после перезагрузки
+# (или сразу: sudo chgrp root ... && sudo chmod g-w ... на тех же файлах).
+
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="input*::capslock", RUN+="/bin/chgrp video /sys%p/brightness /sys%p/trigger", RUN+="/bin/chmod g+w /sys%p/brightness /sys%p/trigger"

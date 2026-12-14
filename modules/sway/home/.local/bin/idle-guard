@@ -194,13 +194,26 @@ do_lock() {
     # ext-session-lock без единого клиента: sway красит весь экран КРАСНЫМ и
     # войти нечем (проверено, потеряли сессию). Транзиентный scope выносит
     # блокировщик из-под юнита, и рестарт демона ему больше не страшен.
-    if systemd-run --user --scope --quiet --collect -- swaylock -f; then return 0; fi
+    if systemd-run --user --scope --quiet --collect -- swaylock -f; then start_fp_led; return 0; fi
     log "systemd-run не сработал, поднимаю swaylock напрямую — переживёт не всё"
-    if swaylock -f; then return 0; fi
+    if swaylock -f; then start_fp_led; return 0; fi
     log "ОШИБКА: swaylock не поднялся — ЭКРАН НЕ ЗАБЛОКИРОВАН (проверь ~/.config/swaylock/config)"
     notify-send -u critical "Блокировка не сработала" \
         "swaylock не запустился. journalctl --user -u idle-guard.service" 2>/dev/null || true
     return 1
+}
+
+# Подсветка сканера отпечатков на Caps Lock (см. шапку fp-led). Отдельный
+# транзиентный юнит по той же причине, что и swaylock: рестарт idle-guard не
+# должен его убивать. Сам выходит вместе со swaylock. Ошибки не роняют lock:
+# замок важнее лампочки.
+start_fp_led() {
+    [ -x "$HOME/.local/bin/fp-led" ] || return 0
+    systemctl --user is-active --quiet fp-led.service && return 0
+    systemctl --user reset-failed fp-led.service 2>/dev/null || true
+    systemd-run --user --quiet --collect --unit=fp-led \
+        --description="fp-led: сканер отпечатков на Caps Lock" \
+        "$HOME/.local/bin/fp-led" >/dev/null 2>&1 || true
 }
 
 do_unlock() { pkill -x -USR1 swaylock || true; }
