@@ -508,10 +508,7 @@ bindsym XF86PowerOff exec power-menu
 # перезагрузки sway, а экран трекпоинта предупреждал «нет строки include».
 include ~/.config/sway/x13s-settings.conf
 
-# Диктовка «рацией»: держишь правый Alt — пишет микрофон, отпускаешь — GigaAM v4
-# локально распознаёт и печатает в окно под фокусом (~/.local/bin/dictate).
-bindsym --no-repeat Alt_R exec dictate start
-bindsym --release   Alt_R exec dictate stop
-# То же на правом Ctrl, но после текста ещё жмёт Enter (отправить сразу).
-bindsym --no-repeat Control_R exec dictate start
-bindsym --release   Control_R exec dictate stop enter
+# Машинные добавки, которых нет в dotfiles: то, что нужно только на этой машине
+# (например, диктовка на X13s — её кладёт ~/workspace/x13s-system-settings).
+# Папки может не быть — sway это молча переживает, как и строку выше.
+include ~/.config/sway/config.d/*
