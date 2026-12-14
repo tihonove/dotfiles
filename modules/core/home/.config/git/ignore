@@ -8,6 +8,7 @@
 # Claude Code: локальные разрешения, машинно-специфичны и не переносимы.
 **/.claude/settings.local.json
 CLAUDE.local.md
+AGENTS.local.md
 
 # Работа: пути из рабочих репозиториев. Формально это специфика проекта, но
 # рабочие проекты я завожу в разных средах, а в их .gitignore эти строки не
@@ -22,3 +23,4 @@ nci/.settings/org.eclipse.buildship.core.prefs
 nci/.settings/org.eclipse.jdt.core.prefs
 nebo-build-and-sync.sh
 nebo-sync.sh
+nci/tsunami/support/
