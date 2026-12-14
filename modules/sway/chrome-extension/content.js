@@ -30,3 +30,12 @@ if (!matchMedia('(display-mode: browser)').matches) {
     addEventListener('click', onClick, true);
     addEventListener('auxclick', onClick, true);
 }
+
+// Переход по ссылке на сообщение от background.js (см. slack.js) — без
+// перезагрузки клиента: роутер Slack слушает popstate, как на «назад».
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (!msg.slackNavigate || location.hostname !== 'app.slack.com') return;
+    history.pushState(history.state, '', msg.slackNavigate);
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    reply({ ok: true });
+});
