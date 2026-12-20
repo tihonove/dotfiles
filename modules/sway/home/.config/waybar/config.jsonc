@@ -307,7 +307,7 @@
     // removed and right Alt/Ctrl reach the window as usual (games). Click —
     // dictate toggle, it redraws via signal 12. No dictate on this machine —
     // exec fails, the module is hidden. The script lives in
-    // ~/workspace/x13s-system-settings/docs/system-setup/dictation, not here.
+    // ~/workspace/dictate (github.com/tihonove/dictate), not here.
     "custom/dictate": {
         "format": "{}",
         "return-type": "json",
