@@ -92,6 +92,7 @@ button:hover {
 #network,
 #custom-net,
 #custom-mobile,
+#custom-dictate,
 #pulseaudio,
 #custom-language,
 #tray,
@@ -159,6 +160,7 @@ button:hover {
 #custom-language,
 #custom-theme,
 #custom-mobile,
+#custom-dictate,
 #custom-updates {
     margin: 3px 0;
     border-radius: 4px;
@@ -170,6 +172,7 @@ button:hover {
 #custom-language:hover,
 #custom-theme:hover,
 #custom-mobile:hover,
+#custom-dictate:hover,
 #custom-updates:hover {
     background-color: @surface0;
     color: @text;
@@ -196,6 +199,7 @@ button:hover {
 #network,
 #custom-net,
 #custom-mobile,
+#custom-dictate,
 #custom-system,
 #custom-language,
 #scratchpad,
@@ -212,6 +216,7 @@ button:hover {
 
 /* Mobile data switched off is the same kind of state: dimmer, not colored. */
 #custom-mobile.off,
+#custom-dictate.off,
 #custom-mobile.connecting { color: @overlay0; }
 
 /* ytm remote (group/ytm): ⏮ title ⏭. Same @subtext0 tone, pause goes to

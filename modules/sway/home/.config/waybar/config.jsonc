@@ -36,6 +36,7 @@
         "tray",
         "custom/updates",
         "pulseaudio",
+        "custom/dictate",
         "custom/system",
         "custom/theme",
         "custom/language",
@@ -300,6 +301,22 @@
     // No modem — hidden. interval 5 for the bars + signal 11: the script
     // redraws the icon itself after a click and when nmcli finishes.
     // See ~/.local/bin/mobile-toggle.
+    // Push-to-talk dictation switch (right Alt/Ctrl, X13s only): microphone —
+    // on as microphone-message U+F050A (voice → text, not a plain mic), crossed
+    // U+F050B dimmed — off: the sway binds are
+    // removed and right Alt/Ctrl reach the window as usual (games). Click —
+    // dictate toggle, it redraws via signal 12. No dictate on this machine —
+    // exec fails, the module is hidden. The script lives in
+    // ~/workspace/x13s-system-settings/docs/system-setup/dictation, not here.
+    "custom/dictate": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "$HOME/.local/bin/dictate status",
+        "on-click": "$HOME/.local/bin/dictate toggle",
+        "interval": "once",
+        "signal": 12
+    },
+
     "custom/mobile": {
         "format": "{}",
         "return-type": "json",
